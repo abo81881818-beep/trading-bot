@@ -1,13 +1,29 @@
+import os
 import time
 from datetime import datetime
+from threading import Thread
+from flask import Flask
 import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
 
+# خادم Flask مجاني لإبقاء الخدمة تعمل على Render بدون رسوم
+app = Flask("")
+
+
+@app.route("/")
+def home():
+    return "Bot is running 24/7!"
+
+
+def run_web():
+    port = int(os.environ.get("PORT", 8080))
+    app.run(host="0.0.0.0", port=port)
+
+
 TELEGRAM_TOKEN = "8837238678:AAG2QKkJi_0jgj4aXby0LP0xBFfo7CDiXyg"
 TELEGRAM_CHAT_ID = "6148458763"
-
 last_processed_candle = None
 
 
@@ -19,10 +35,9 @@ def send_telegram_alert(message):
         "parse_mode": "HTML",
     }
     try:
-        response = requests.post(url, json=payload)
-        return response.status_code == 200
-    except Exception as e:
-        print(f"⚠️ Error: {e}")
+        res = requests.post(url, json=payload)
+        return res.status_code == 200
+    except Exception:
         return False
 
 
@@ -45,9 +60,6 @@ def run_strategy(symbol="BTC-USD", account_balance=10000, risk_pct=1.0):
     latest_candle_time = df.index[-1].strftime("%Y-%m-%d %H:%M:%S")
 
     if latest_candle_time == last_processed_candle:
-        print(
-            f"[{datetime.now().strftime('%H:%M:%S')}] Waiting for new candle..."
-        )
         return
 
     close_price = float(df["Close"].iloc[-1])
@@ -85,18 +97,17 @@ def run_strategy(symbol="BTC-USD", account_balance=10000, risk_pct=1.0):
 • <b>المخاطرة المسموحة:</b> ${max_risk:,.2f} ({risk_pct}%)
         """
         if send_telegram_alert(msg):
-            print(f"[{datetime.now().strftime('%H:%M:%S')}] Alert Sent!")
             last_processed_candle = latest_candle_time
 
 
 if __name__ == "__main__":
+    Thread(target=run_web).start()
     send_telegram_alert(
-        "🚀 <b>تم تشغيل نظام التداول الآلي من السحاب بنجاح!</b>"
+        "🚀 <b>تم تشغيل نظام التداول الآلي من السحاب مجاناً 100%!</b>"
     )
     while True:
         try:
             run_strategy(symbol="BTC-USD")
             time.sleep(900)
-        except Exception as e:
-            print(f"Error: {e}")
+        except Exception:
             time.sleep(60)
